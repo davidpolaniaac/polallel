@@ -1,60 +1,76 @@
-import { EMPTY, Observable, catchError, defer, firstValueFrom, from, mergeMap, retry, toArray } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { catchError, defer, EMPTY, firstValueFrom, from, mergeMap, retry, toArray } from 'rxjs';
+import { assertNonNegativeInteger, assertPositiveInteger } from './utils/validation';
+
+// biome-ignore lint/suspicious/noExplicitAny: preserves v1.x compatibility for explicit 2-generic calls
+type DefaultParameters = any[];
 
 /**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Promise
+ * Runs `asyncOperation` for all elements using RxJS and collects successful results into a Promise.
+ *
+ * @deprecated Prefer `parallelAll` from `polallel` or `polallel/native` for zero-dependency Promise execution.
+ * @param elements Input array of elements to process.
+ * @param asyncOperation Asynchronous operation invoked for each element.
+ * @param retryLimit Maximum number of retries per element (default: `0`).
+ * @param parameters Extra parameters forwarded to `asyncOperation` after the element.
+ * @returns Promise resolving to successful results.
  */
-export async function rxAsyncParallelAll<T, K>(
-    elements: T[],
-    asyncOperation: (element: T, ...parameters: any) => Promise<K>,
+export async function rxAsyncParallelAll<T, K, P extends unknown[] = DefaultParameters>(
+    elements: readonly T[],
+    asyncOperation: (element: T, ...parameters: P) => Promise<K>,
     retryLimit: number = 0,
-    parameters: any[] = []
+    parameters: P = [] as unknown as P
 ): Promise<K[]> {
     const source$: Observable<K[]> = rxParallelAll(elements, asyncOperation, retryLimit, parameters).pipe(toArray());
-    return await firstValueFrom(source$);
+    return firstValueFrom(source$);
 }
 
 /**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Observable<K>
+ * Returns a cold `Observable<K>` that executes `asyncOperation` for all elements in parallel,
+ * retrying failed elements up to `retryLimit` times and omitting elements that still fail.
+ *
+ * @param elements Input array of elements to process.
+ * @param asyncOperation Asynchronous operation invoked for each element.
+ * @param retryLimit Maximum number of retries per element (default: `0`).
+ * @param parameters Extra parameters forwarded to `asyncOperation` after the element.
+ * @returns Cold `Observable<K>` emitting each successful result as it completes.
  */
-export function rxParallelAll<T, K>(
-    elements: T[],
-    asyncOperation: (element: T, ...parameters: any) => Promise<K>,
+export function rxParallelAll<T, K, P extends unknown[] = DefaultParameters>(
+    elements: readonly T[],
+    asyncOperation: (element: T, ...parameters: P) => Promise<K>,
     retryLimit: number = 0,
-    parameters: any[] = []
+    parameters: P = [] as unknown as P
 ): Observable<K> {
-    const source$: Observable<K> = from(elements).pipe(
+    assertNonNegativeInteger(retryLimit, 'retryLimit');
+
+    return from(elements).pipe(
         mergeMap((element) =>
-            from(asyncOperation(element, ...parameters)).pipe(
+            defer(() => asyncOperation(element, ...parameters)).pipe(
                 retry(retryLimit),
                 catchError(() => EMPTY)
             )
         )
     );
-    return source$;
 }
 
 /**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=10} concurrencyLimit
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Promise
+ * Runs `asyncOperation` across `elements` with bounded concurrency using RxJS and collects
+ * successful results into a Promise.
+ *
+ * @deprecated Prefer `parallel` from `polallel` or `polallel/native` for zero-dependency Promise execution.
+ * @param elements Input array of elements to process.
+ * @param asyncOperation Asynchronous operation invoked for each element.
+ * @param concurrencyLimit Maximum number of concurrent executions (default: `10`).
+ * @param retryLimit Maximum number of retries per element (default: `0`).
+ * @param parameters Extra parameters forwarded to `asyncOperation` after the element.
+ * @returns Promise resolving to successful results.
  */
-export async function rxAsyncParallel<T, K>(
-    elements: T[],
-    asyncOperation: (element: T, ...parameters: any) => Promise<K>,
+export async function rxAsyncParallel<T, K, P extends unknown[] = DefaultParameters>(
+    elements: readonly T[],
+    asyncOperation: (element: T, ...parameters: P) => Promise<K>,
     concurrencyLimit: number = 10,
     retryLimit: number = 0,
-    parameters: any[] = []
+    parameters: P = [] as unknown as P
 ): Promise<K[]> {
     const source$: Observable<K[]> = rxParallel(
         elements,
@@ -63,33 +79,38 @@ export async function rxAsyncParallel<T, K>(
         retryLimit,
         parameters
     ).pipe(toArray());
-    return await firstValueFrom(source$);
+    return firstValueFrom(source$);
 }
 
 /**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=10} concurrencyLimit
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Promise
+ * Returns a cold `Observable<K>` that executes `asyncOperation` across `elements` with
+ * bounded concurrency, retrying failed elements up to `retryLimit` times and omitting failures.
+ *
+ * @param elements Input array of elements to process.
+ * @param asyncOperation Asynchronous operation invoked for each element.
+ * @param concurrencyLimit Maximum number of concurrent executions (default: `10`).
+ * @param retryLimit Maximum number of retries per element (default: `0`).
+ * @param parameters Extra parameters forwarded to `asyncOperation` after the element.
+ * @returns Cold `Observable<K>` emitting each successful result as it completes.
  */
-export function rxParallel<T, K>(
-    elements: T[],
-    asyncOperation: (element: T, ...parameters: any) => Promise<K>,
+export function rxParallel<T, K, P extends unknown[] = DefaultParameters>(
+    elements: readonly T[],
+    asyncOperation: (element: T, ...parameters: P) => Promise<K>,
     concurrencyLimit: number = 10,
     retryLimit: number = 0,
-    parameters: any[] = []
+    parameters: P = [] as unknown as P
 ): Observable<K> {
-    const source$: Observable<K> = from(elements).pipe(
+    assertPositiveInteger(concurrencyLimit, 'concurrencyLimit');
+    assertNonNegativeInteger(retryLimit, 'retryLimit');
+
+    return from(elements).pipe(
         mergeMap(
             (element) =>
-                defer(async () => await asyncOperation(element, ...parameters)).pipe(
+                defer(() => asyncOperation(element, ...parameters)).pipe(
                     retry(retryLimit),
                     catchError(() => EMPTY)
                 ),
             concurrencyLimit
         )
     );
-    return source$;
 }
