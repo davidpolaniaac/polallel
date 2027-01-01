@@ -1,299 +1,202 @@
 # polallel
-JS library to perform operations in parallel
 
-============
+Lightweight TypeScript/JavaScript library to execute asynchronous operations in parallel with bounded concurrency, batching, retries, and optional RxJS streaming.
 
-This library makes it easy to execute operations in parallel
+## Installation
 
-<!-- toc -->
-* [Usage](#usage)
-* [Functions](#function)
-* [Imports](#imports)
-* [Retries](#retries)
-* [Other](#other)
-<!-- tocstop -->
-# Usage
-<!-- usage -->
-```sh-session
-$ npm install --save polallel
-...
+```sh
+npm install polallel
+```
 
-import { rxParallel } from 'polallel'
+## Quick Start
 
+```ts
+import { parallel } from 'polallel';
 
-async function asyncOperation(element: any, arg1: string, args2: number): Promise<any> {
-    ...
+async function asyncOperation(element: number, prefix: string, multiplier: number): Promise<string> {
+    return `${prefix}:${element * multiplier}`;
 }
 
 async function example(): Promise<void> {
-  try {
-    const listOfArguments = [...Array(20).keys()];
-    const examples: any[] = await rxParallel(listOfArguments, asyncOperation, 5, 2 ["arg1", 4]);
-    console.log("examples", examples);
-  } catch (error) {
-    console.log(error.message);
-  }
+    try {
+        const items = [...Array(20).keys()];
+        const results = await parallel(items, asyncOperation, 5, 2, ['item', 4]);
+        console.log('results', results);
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : error);
+    }
 }
 
-example()
-
-```
-# Functions
-<!-- Functions -->
-* [`parallel`](#parallel)
-* [`parallelAll`](#parallelAll)
-* [`parallelBatches`](#parallelBatches)
-* [`rxParallel`](#rxParallel)
-* [`rxAsyncParallel`](#rxAsyncParallel)
-* [`rxAsyncParallelAll`](#rxAsyncParallelAll)
-
-## `parallel`
-
-The parallel function is used to call an asynchronous operation for each element of the array with the possibility of indicating the number of concurrent executions and retries for each element.
-
-```
-USAGE
-
-import { parallel } from 'polallel'
-
-
-async function asyncOperation(element: any, arg1: string, args2: number): Promise<any> {
-    ...
-}
-
-async function example(): Promise<void> {
-  try {
-    const listOfArguments = [...Array(20).keys()];
-    const examples: any[] = await parallel(listOfArguments, asyncOperation, 5, 2, ["arg1", 4]);
-    console.log("examples", examples);
-  } catch (error) {
-    console.log(error.message);
-  }
-}
-
-OPTIONS
-
-/**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=10} concurrencyLimit
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Promise
- */
-
+example();
 ```
 
-## `parallelAll`
+## Subpath Imports (Zero-RxJS Core)
 
-The parallelAll function is used to call an asynchronous operation for each element of the array and retries for each element
+`polallel` ships dual **ESM + CommonJS** builds with `sideEffects: false` and dedicated subpath exports so you can import the zero-dependency native core without loading `rxjs`:
 
-```
-USAGE
+```ts
+// Zero-dependency native Promise utilities (recommended)
+import { parallel, parallelAll, parallelAllRequired, parallelBatches } from 'polallel/native';
+import { retryFunction, retryPromise } from 'polallel/retry';
 
-import { parallelAll } from 'polallel'
+// RxJS Observable utilities
+import { rxParallel, rxParallelAll } from 'polallel/reactive';
 
-
-async function asyncOperation(element: any, arg1: string, args2: number): Promise<any> {
-    ...
-}
-
-async function example(): Promise<void> {
-  try {
-    const listOfArguments = [...Array(20).keys()];
-    const examples: any[] = await parallelAll(listOfArguments, asyncOperation, 2, ["arg1", 4]);
-    console.log("examples", examples);
-  } catch (error) {
-    console.log(error.message);
-  }
-}
-
-OPTIONS
-
-/**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Promise
- */
+// Legacy v1.x paths remain supported for backward compatibility
+import { parallel as legacyParallel } from 'polallel/lib/native';
+import { rxParallel as legacyRxParallel } from 'polallel/lib/reactive';
 ```
 
-## `parallelBatches`
+## API
 
-The parallelBatches function is used to call an asynchronous operation for each element of the batch array
+### Native Promise Functions (`polallel/native`)
 
-```
-USAGE
+#### `parallel`
 
-import { parallelBatches } from 'polallel'
+Executes `asyncOperation` across `elements` using a worker pool bounded by `concurrencyLimit` (default: `10`), retrying each failed element up to `retryLimit` times (default: `0`). Failed elements are omitted and successful results are returned in input order.
 
+```ts
+import { parallel } from 'polallel/native';
 
-async function asyncOperation(element: any, arg1: string, args2: number): Promise<any> {
-    ...
-}
-
-async function example(): Promise<void> {
-  try {
-    const listOfArguments = [...Array(20).keys()];
-    const examples: any[] = await parallelBatches(listOfArguments, asyncOperation, 5, 2, ["arg1", 4]);
-    console.log("examples", examples);
-  } catch (error) {
-    console.log(error.message);
-  }
-}
-
-OPTIONS
-
-/**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=10} batchesLimit
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Promise
- */
+const results = await parallel(items, asyncOperation, 5, 2, ['arg1', 4]);
 ```
 
-## `rxParallel`
-
-The rxParallel function is used to call an asynchronous operation for each element of the array with the possibility of indicating the number of concurrent executions and retries for each element. This function uses reactive extensions and return a Observable
-
-```
-USAGE
-
-import { rxParallel } from 'polallel'
-
-
-async function asyncOperation(element: any, arg1: string, args2: number): Promise<any> {
-    ...
-}
-
-rxParallel(listOfArguments, asyncOperation, 5 , 3, ["arg1", 4]).subscribe(console.log);
-
-OPTIONS
-
-/**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=10} concurrencyLimit
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Observable
- */
+```ts
+function parallel<T, K, P extends unknown[] = any[]>(
+    elements: readonly T[],
+    asyncOperation: (element: T, ...parameters: P) => Promise<K>,
+    concurrencyLimit?: number,
+    retryLimit?: number,
+    parameters?: P
+): Promise<K[]>;
 ```
 
-## `rxAsyncParallel`
+#### `parallelAll`
 
-The rxAsyncParallel function is used to call an asynchronous operation for each element of the array with the possibility of indicating the number of concurrent executions and retries for each element. This function uses reactive extensions
+Executes `asyncOperation` in parallel for every element, retrying failures up to `retryLimit` times. Failed elements are omitted and successful results are returned in input order.
 
-```
-USAGE
+```ts
+import { parallelAll } from 'polallel/native';
 
-import { rxAsyncParallel } from 'polallel'
-
-
-async function asyncOperation(element: any, arg1: string, args2: number): Promise<any> {
-    ...
-}
-
-async function example(): Promise<void> {
-  try {
-    const listOfArguments = [...Array(20).keys()];
-    const examples: any[] = await rxAsyncParallel(listOfArguments, asyncOperation, 5, 2, ["arg1", 4]);
-    console.log("examples", examples);
-  } catch (error) {
-    console.log(error.message);
-  }
-}
-
-OPTIONS
-
-/**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=10} concurrencyLimit
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Promise
- */
+const results = await parallelAll(items, asyncOperation, 2, ['arg1', 4]);
 ```
 
-## `rxAsyncParallelAll`
-
-The rxAsyncParallelAll function is used to call an asynchronous operation for each element of the array and retrieves for each element. This function uses reactive extensions
-
-```
-USAGE
-
-import { rxAsyncParallelAll } from 'polallel'
-
-
-async function asyncOperation(element: any, arg1: string, args2: number): Promise<any> {
-    ...
-}
-
-async function example(): Promise<void> {
-  try {
-    const listOfArguments = [...Array(20).keys()];
-    const examples: any[] = await rxAsyncParallelAll(listOfArguments, asyncOperation, 2, ["arg1", 4]);
-    console.log("examples", examples);
-  } catch (error) {
-    console.log(error.message);
-  }
-}
-
-OPTIONS
-
-/**
- * @param  {T[]} elements
- * @param  {(element:T,...parameters:any)=>Promise<K>} asyncOperation
- * @param  {number=0} retryLimit
- * @param  {any[]=[]} parameters
- * @returns Promise
- */
-```
-# Imports
-
-Can be imported directly from the function type to exclude native or reactive
-
-
-```
-USAGE
-
-// rxParallel use reactive extensions
-import { rxParallel } from 'polallel/lib/reactive'
-
-// import native functions with promises
-import { parallel, parallelAll, parallelBatches } from 'polallel/lib/native'
-
+```ts
+function parallelAll<T, K, P extends unknown[] = any[]>(
+    elements: readonly T[],
+    asyncOperation: (element: T, ...parameters: P) => Promise<K>,
+    retryLimit?: number,
+    parameters?: P
+): Promise<K[]>;
 ```
 
-# Retries
+#### `parallelAllRequired`
 
-There are other helper functions to retry asynchronous functions or synchronous functions
+Executes `asyncOperation` in parallel for every element, retrying failures up to `retryLimit` times. Rejects with the original error if any element fails after exhausting retries.
 
-- retryPromise
-- retryFunction
+```ts
+import { parallelAllRequired } from 'polallel/native';
 
-```
-USAGE
-
-import { retryPromise } from 'polallel'
-
+const results = await parallelAllRequired(items, asyncOperation, 2, ['arg1', 4]);
 ```
 
-# Other
-
-There are other helper functions
-
-- parallelAllRequired: all executions in parallel must be successful otherwise it will fail
-- rxAsyncParallelAll: all execution using reactive extension with asynchronous return
-- rxAsyncParallel: execution using reactive extension with asynchronous return
-
+```ts
+function parallelAllRequired<T, K, P extends unknown[] = any[]>(
+    elements: readonly T[],
+    asyncOperation: (element: T, ...parameters: P) => Promise<K>,
+    retryLimit?: number,
+    parameters?: P
+): Promise<K[]>;
 ```
-USAGE
 
-import { parallelAllRequired } from 'polallel'
+#### `parallelBatches`
 
+Splits `elements` into sequential batches of size `batchesLimit` (default: `10`) and executes each batch in parallel. Failed elements are omitted without aborting subsequent batches.
+
+```ts
+import { parallelBatches } from 'polallel/native';
+
+const results = await parallelBatches(items, asyncOperation, 5, 2, ['arg1', 4]);
 ```
+
+```ts
+function parallelBatches<T, K, P extends unknown[] = any[]>(
+    elements: readonly T[],
+    asyncOperation: (element: T, ...parameters: P) => Promise<K>,
+    batchesLimit?: number,
+    retryLimit?: number,
+    parameters?: P
+): Promise<K[]>;
+```
+
+---
+
+### Retry Helpers (`polallel/retry`)
+
+#### `retryPromise`
+
+Executes an asynchronous function and retries it up to `retries` times (default: `0`), preserving the original error if all attempts fail.
+
+```ts
+import { retryPromise } from 'polallel/retry';
+
+const value = await retryPromise(asyncOperation, [element, 'arg1', 4], 3);
+```
+
+#### `retryFunction`
+
+Executes a synchronous function and retries it according to `{ retryCount, continueOnError }` without mutating the options object.
+
+```ts
+import { retryFunction } from 'polallel/retry';
+
+const value = retryFunction(syncOperation, [arg1, arg2], {
+    retryCount: 3,
+    continueOnError: false
+});
+```
+
+---
+
+### Reactive Functions (`polallel/reactive`)
+
+#### `rxParallel`
+
+Returns a cold `Observable<K>` executing `asyncOperation` with bounded concurrency (`concurrencyLimit`, default: `10`) and per-element retries (`retryLimit`, default: `0`).
+
+```ts
+import { rxParallel } from 'polallel/reactive';
+
+const subscription = rxParallel(items, asyncOperation, 5, 3, ['arg1', 4]).subscribe({
+    next: (result) => console.log(result),
+    complete: () => console.log('done')
+});
+```
+
+#### `rxParallelAll`
+
+Returns a cold `Observable<K>` executing `asyncOperation` for all elements concurrently with per-element retries (`retryLimit`, default: `0`).
+
+```ts
+import { rxParallelAll } from 'polallel/reactive';
+
+rxParallelAll(items, asyncOperation, 2, ['arg1', 4]).subscribe(console.log);
+```
+
+#### `rxAsyncParallel` & `rxAsyncParallelAll` (Deprecated)
+
+Promise wrappers around `rxParallel` and `rxParallelAll` kept for `v1.x` backward compatibility. For new code returning a `Promise<K[]>`, prefer `parallel` and `parallelAll` from `polallel/native`.
+
+## Development
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run test:coverage
+npm run build
+```
+
+## License
+
+MIT

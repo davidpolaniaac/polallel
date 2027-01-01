@@ -1,45 +1,138 @@
 {
-  "name": "polallel",
-  "version": "1.1.0",
-  "description": "JS library to perform operations in parallel",
-  "main": "lib/index.js",
-  "types": "lib/index.d.ts",
-  "files": [
-    "lib/**/*"
-  ],
-  "scripts": {
-    "build": "tsc",
-    "test": "test",
-    "prettier": "prettier --config .prettierrc '**/*.ts' --write",
-    "prebuild": "rimraf ./lib",
-    "lint": "eslint . --ext .ts"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/davidpolaniaac/polallel.git"
-  },
-  "keywords": [
-    "parallel"
-  ],
-  "author": "davidpolaniaac",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/davidpolaniaac/polallel/issues"
-  },
-  "homepage": "https://github.com/davidpolaniaac/polallel#readme",
-  "devDependencies": {
-    "@types/node": "^18.7.18",
-    "@typescript-eslint/eslint-plugin": "^5.38.0",
-    "@typescript-eslint/parser": "^5.38.0",
-    "eslint": "^8.24.0",
-    "eslint-config-prettier": "^8.5.0",
-    "eslint-plugin-prettier": "^4.2.1",
-    "prettier": "^2.7.1",
-    "rimraf": "^3.0.2",
-    "ts-node": "^10.9.1",
-    "typescript": "^4.8.3"
-  },
-  "dependencies": {
-    "rxjs": "^7.5.6"
-  }
+    "name": "polallel",
+    "version": "1.2.0",
+    "description": "JS library to perform operations in parallel",
+    "main": "./lib/index.js",
+    "module": "./lib/index.mjs",
+    "types": "./lib/index.d.ts",
+    "sideEffects": false,
+    "exports": {
+        ".": {
+            "import": {
+                "types": "./lib/index.d.mts",
+                "default": "./lib/index.mjs"
+            },
+            "require": {
+                "types": "./lib/index.d.ts",
+                "default": "./lib/index.js"
+            }
+        },
+        "./native": {
+            "import": {
+                "types": "./lib/native.d.mts",
+                "default": "./lib/native.mjs"
+            },
+            "require": {
+                "types": "./lib/native.d.ts",
+                "default": "./lib/native.js"
+            }
+        },
+        "./reactive": {
+            "import": {
+                "types": "./lib/reactive.d.mts",
+                "default": "./lib/reactive.mjs"
+            },
+            "require": {
+                "types": "./lib/reactive.d.ts",
+                "default": "./lib/reactive.js"
+            }
+        },
+        "./retry": {
+            "import": {
+                "types": "./lib/retry.d.mts",
+                "default": "./lib/retry.mjs"
+            },
+            "require": {
+                "types": "./lib/retry.d.ts",
+                "default": "./lib/retry.js"
+            }
+        },
+        "./lib/native": {
+            "import": {
+                "types": "./lib/native.d.mts",
+                "default": "./lib/native.mjs"
+            },
+            "require": {
+                "types": "./lib/native.d.ts",
+                "default": "./lib/native.js"
+            }
+        },
+        "./lib/native.js": {
+            "types": "./lib/native.d.ts",
+            "default": "./lib/native.js"
+        },
+        "./lib/reactive": {
+            "import": {
+                "types": "./lib/reactive.d.mts",
+                "default": "./lib/reactive.mjs"
+            },
+            "require": {
+                "types": "./lib/reactive.d.ts",
+                "default": "./lib/reactive.js"
+            }
+        },
+        "./lib/reactive.js": {
+            "types": "./lib/reactive.d.ts",
+            "default": "./lib/reactive.js"
+        },
+        "./lib/retry": {
+            "import": {
+                "types": "./lib/retry.d.mts",
+                "default": "./lib/retry.mjs"
+            },
+            "require": {
+                "types": "./lib/retry.d.ts",
+                "default": "./lib/retry.js"
+            }
+        },
+        "./lib/retry.js": {
+            "types": "./lib/retry.d.ts",
+            "default": "./lib/retry.js"
+        }
+    },
+    "files": [
+        "lib/**/*"
+    ],
+    "engines": {
+        "node": ">=18"
+    },
+    "scripts": {
+        "build": "tsup",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "test:coverage": "vitest run --coverage",
+        "lint": "biome check .",
+        "format": "biome format --write .",
+        "check": "biome check --write .",
+        "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/davidpolaniaac/polallel.git"
+    },
+    "keywords": [
+        "parallel",
+        "concurrency",
+        "promises",
+        "async",
+        "batch",
+        "retry"
+    ],
+    "author": "davidpolaniaac",
+    "license": "MIT",
+    "bugs": {
+        "url": "https://github.com/davidpolaniaac/polallel/issues"
+    },
+    "homepage": "https://github.com/davidpolaniaac/polallel#readme",
+    "dependencies": {
+        "rxjs": "^7.8.2"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "^2.6.12",
+        "@vitest/coverage-v8": "^5.1.2",
+        "tsup": "^9.0.0",
+        "typescript": "^5.9.3",
+        "vitest": "^5.1.2"
+    }
 }
